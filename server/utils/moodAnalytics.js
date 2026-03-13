@@ -41,13 +41,18 @@ const generateMoodAnalytics = async (userId) => {
         const sadCount = (counts['sad'] || 0);
         const tiredCount = (counts['tired'] || 0);
         const exhaustedCount = (counts['exhausted'] || 0);
+        const anxiousCount = (counts['anxious'] || 0);
+        const irritatedCount = (counts['irritated'] || 0);
+        const frustratedCount = (counts['frustrated'] || 0);
+        const sickCount = (counts['sick'] || 0);
+        const overwhelmedCount = (counts['overwhelmed'] || 0);
         
-        const negativeMoodCount = sadCount + tiredCount + exhaustedCount;
+        const negativeMoodCount = sadCount + tiredCount + exhaustedCount + anxiousCount + irritatedCount + frustratedCount + sickCount + overwhelmedCount;
 
         const frequentSadOrTired = (negativeMoodCount / moods.length) >= 0.3 || negativeMoodCount >= 3;
 
         if (frequentSadOrTired) {
-            insight = "We noticed you've been feeling sad or tired frequently. It's completely normal during pregnancy, but please ensure you are resting well. Don't hesitate to reach out to a healthcare provider or a loved one if you need support.";
+            insight = "We noticed you've been feeling down or overwhelmed frequently. It's completely normal during pregnancy, but please ensure you are resting well and taking care of yourself. Don't hesitate to reach out to a healthcare provider or a loved one if you need support.";
         }
 
         return {

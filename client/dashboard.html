@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="css/styles.css">
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;500;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 
 <body>
@@ -113,20 +114,36 @@
         </section>
 
         <section id="moodSection" style="display: none;">
-            <h1 class="card-title">😊 Mood Tracker</h1>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                <h1 class="card-title" style="margin-bottom: 0;">😊 Mood Tracker</h1>
+                <button onclick="logout()" class="btn" style="background: #ffebee; color: #f44336; padding: 8px 15px; border-radius: 20px; font-weight: bold; border: none; cursor: pointer;"><i class="fas fa-sign-out-alt"></i> Logout</button>
+            </div>
             <div class="card">
                 <h3>How are you feeling today?</h3>
-                <div class="mood-selector">
-                    <button class="mood-btn" onclick="selectMood('Happy', this)">😊</button>
-                    <button class="mood-btn" onclick="selectMood('Sad', this)">😢</button>
-                    <button class="mood-btn" onclick="selectMood('Irritated', this)">😠</button>
-                    <button class="mood-btn" onclick="selectMood('Anxious', this)">😰</button>
-                    <button class="mood-btn" onclick="selectMood('Tired', this)">😴</button>
+                <div class="mood-selector" style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 1rem;">
+                    <button class="mood-btn" onclick="selectMood('Happy', this)">😊 Happy</button>
+                    <button class="mood-btn" onclick="selectMood('Excited', this)">🤩 Excited</button>
+                    <button class="mood-btn" onclick="selectMood('Calm', this)">😌 Calm</button>
+                    <button class="mood-btn" onclick="selectMood('Sad', this)">😢 Sad</button>
+                    <button class="mood-btn" onclick="selectMood('Anxious', this)">😰 Anxious</button>
+                    <button class="mood-btn" onclick="selectMood('Irritated', this)">😠 Irritated</button>
+                    <button class="mood-btn" onclick="selectMood('Frustrated', this)">😤 Frustrated</button>
+                    <button class="mood-btn" onclick="selectMood('Exhausted', this)">😫 Exhausted</button>
+                    <button class="mood-btn" onclick="selectMood('Sick', this)">🤢 Sick</button>
+                    <button class="mood-btn" onclick="selectMood('Overwhelmed', this)">🤯 Overwhelmed</button>
                 </div>
                 <textarea id="moodNotes" placeholder="Any thoughts today? (optional)"
-                    style="margin-bottom: 1rem;"></textarea>
+                    style="margin-bottom: 1rem; width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 8px; font-family: 'Outfit', sans-serif; resize: vertical;"></textarea>
                 <button onclick="saveMood()" class="btn btn-primary">Save Mood</button>
             </div>
+            
+            <div class="card" style="margin-top: 2rem;">
+                <h3>Your Mood Journey</h3>
+                <div style="width: 100%; max-width: 800px; margin: 0 auto; min-height: 300px;">
+                    <canvas id="moodChart"></canvas>
+                </div>
+            </div>
+
             <div id="moodHistoryList" style="margin-top: 2rem;"></div>
         </section>
 
@@ -169,12 +186,13 @@
     </div>
 
     <!-- Mobile Navigation -->
-    <nav class="mobile-nav">
-        <a href="#" class="active" onclick="showSection('dashboard')"><i class="fas fa-home"></i><span>Home</span></a>
-        <a href="#" onclick="showSection('hydration')"><i class="fas fa-tint"></i><span>Water</span></a>
-        <a href="#" onclick="showSection('medicine')"><i class="fas fa-pills"></i><span>Meds</span></a>
-        <a href="#" onclick="showSection('alerts')"><i class="fas fa-bell"></i><span>Alerts</span></a>
-        <a href="#" onclick="showSection('community')"><i class="fas fa-users"></i><span>Social</span></a>
+    <nav class="mobile-nav" style="overflow-x: auto; flex-wrap: nowrap; justify-content: flex-start; gap: 1rem; padding: 10px 20px;">
+        <a href="#" class="active" onclick="showSection('dashboard')" style="min-width: 60px;"><i class="fas fa-home"></i><span>Home</span></a>
+        <a href="#" onclick="showSection('hydration')" style="min-width: 60px;"><i class="fas fa-tint"></i><span>Water</span></a>
+        <a href="#" onclick="showSection('medicine')" style="min-width: 60px;"><i class="fas fa-pills"></i><span>Meds</span></a>
+        <a href="#" onclick="showSection('mood')" style="min-width: 60px;"><i class="fas fa-smile"></i><span>Mood</span></a>
+        <a href="#" onclick="showSection('community')" style="min-width: 60px;"><i class="fas fa-users"></i><span>Social</span></a>
+        <a href="#" onclick="logout()" style="min-width: 60px;"><i class="fas fa-sign-out-alt"></i><span>Logout</span></a>
     </nav>
 
     <script src="js/app.js"></script>

@@ -52,6 +52,7 @@ function logout() {
 
 // Global State
 let selectedMood = '';
+let moodChartInstance = null;
 
 // 1. Dashboard & Week Calculation
 async function initDashboard() {
@@ -225,14 +226,26 @@ async function loadLatestMood() {
         return;
     }
 
-    const icons = { 'Happy': '😊', 'Sad': '😢', 'Irritated': '😠', 'Anxious': '😰', 'Tired': '😴' };
+    const icons = { 
+        'Happy': '😊', 
+        'Excited': '🤩',
+        'Calm': '😌',
+        'Sad': '😢', 
+        'Anxious': '😰', 
+        'Irritated': '😠', 
+        'Frustrated': '😤',
+        'Exhausted': '😫',
+        'Sick': '🤢',
+        'Overwhelmed': '🤯'
+    };
     display.innerText = `${icons[latest.mood] || ''} ${latest.mood}`;
 
     let tip = '';
-    if (latest.mood === 'Anxious') tip = "Try a 5-minute breathing exercise. 🧘‍♀️";
-    else if (latest.mood === 'Sad') tip = "A short walk might brighten your day. 🌸";
+    if (latest.mood === 'Anxious' || latest.mood === 'Overwhelmed') tip = "Try a 5-minute breathing exercise. 🧘‍♀️";
+    else if (latest.mood === 'Sad' || latest.mood === 'Frustrated') tip = "A short walk might brighten your day. 🌸";
     else if (latest.mood === 'Irritated') tip = "Listen to some calming music. 🎵";
-    else if (latest.mood === 'Tired') tip = "It's time for a cozy power nap. 😴";
+    else if (latest.mood === 'Exhausted' || latest.mood === 'Sick') tip = "It's time to rest and prioritize recovery. 😴";
+    else if (latest.mood === 'Excited') tip = "Channel that energy into your pregnancy journal! ✍️";
     else tip = "Keep smiling! You're doing great. ✨";
 
     sugg.innerText = `Tip: ${tip}`;
@@ -241,13 +254,106 @@ async function loadLatestMood() {
 async function loadMoodHistory() {
     const res = await apiFetch('/api/mood');
     const moods = await res.json();
+    
+    // Render list
     const history = document.getElementById('moodHistoryList');
-    history.innerHTML = moods.reverse().map(m => `
+    history.innerHTML = [...moods].reverse().map(m => `
         <div class="card" style="margin-bottom: 10px;">
             <strong>${m.mood}</strong> - ${m.date}
             <p style="font-size: 0.9rem;">${m.notes || 'No notes added.'}</p>
         </div>
     `).join('');
+
+    // Prepare data for Chart.js
+    if (moods.length > 0) {
+        renderMoodChart(moods);
+    }
+}
+
+function renderMoodChart(moods) {
+    const ctx = document.getElementById('moodChart');
+    if (!ctx) return;
+
+    // Numerical mapping for Y-axis (higher = more positive)
+    const moodScores = {
+        'Excited': 5,
+        'Happy': 4,
+        'Calm': 3,
+        'Anxious': 2,
+        'Overwhelmed': 2,
+        'Sad': 1,
+        'Irritated': 1,
+        'Frustrated': 1,
+        'Sick': 0,
+        'Exhausted': 0
+    };
+
+    const labels = moods.map(m => formatDate(m.timestamp || m.date));
+    const dataPoints = moods.map(m => moodScores[m.mood] !== undefined ? moodScores[m.mood] : 2);
+    const annotations = moods.map(m => m.notes || 'No notes');
+    const rawMoods = moods.map(m => m.mood);
+
+    if (moodChartInstance) {
+        moodChartInstance.destroy();
+    }
+
+    moodChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'Mood Level',
+                data: dataPoints,
+                borderColor: '#e91e63',
+                backgroundColor: 'rgba(233, 30, 99, 0.2)',
+                borderWidth: 2,
+                pointBackgroundColor: '#e91e63',
+                pointRadius: 5,
+                pointHoverRadius: 8,
+                fill: true,
+                tension: 0.3
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                y: {
+                    min: -0.5,
+                    max: 5.5,
+                    ticks: {
+                        callback: function(value) {
+                            const reverseScores = {
+                                5: 'Excited',
+                                4: 'Happy',
+                                3: 'Calm',
+                                2: 'Anxious',
+                                1: 'Sad / Irritated',
+                                0: 'Exhausted / Sick'
+                            };
+                            return reverseScores[value] || '';
+                        }
+                    }
+                }
+            },
+            plugins: {
+                tooltip: {
+                    callbacks: {
+                        title: (context) => {
+                            return `${labels[context[0].dataIndex]} - ${rawMoods[context[0].dataIndex]}`;
+                        },
+                        label: (context) => {
+                            const note = annotations[context.dataIndex];
+                            return note !== 'No notes' ? `Notes: ${note}` : '';
+                        }
+                    }
+                },
+                legend: {
+                    display: false
+                }
+            }
+        }
+    });
 }
 
 // 5. Community Logic
