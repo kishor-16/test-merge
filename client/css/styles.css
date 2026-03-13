@@ -188,15 +188,17 @@ input:focus {
     cursor: pointer;
     background: none;
     border: 2px solid transparent;
-    border-radius: 50%;
+    border-radius: 12px; /* Softly blended square edges */
     padding: 0.5rem;
     transition: var(--transition);
 }
 
 .mood-btn:hover,
 .mood-btn.active {
-    border-color: var(--primary);
-    background: var(--bg-color);
+    border-color: #ffb6c1; /* Light pink border */
+    background: #ffe4e1; /* Soft pink background */
+    transform: translateY(-2px); /* Slight forward motion */
+    box-shadow: 0 4px 8px rgba(255, 182, 193, 0.4); /* Soft pink glow */
 }
 
 /* Community Section */
