@@ -1,7 +1,7 @@
 const express = require('express');
 const path = require('path');
 const connectDB = require('./db');
-require('dotenv').config();
+require('dotenv').config({ path: path.join(__dirname, '../.env') });
 
 const routes = require('./routes');
 

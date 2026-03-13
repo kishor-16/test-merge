@@ -7,8 +7,11 @@ const User = require('./models/User');
 const Post = require('./models/Post');
 const MedicalProfile = require('./models/MedicalProfile');
 const RiskAssessment = require('./models/RiskAssessment');
+const BabyKick = require('./models/BabyKick');
+const SymptomLog = require('./models/SymptomLog');
 const { getChatResponse } = require('./services/aiService');
 const { calculateRisk } = require('./services/riskService');
+const { detectPatterns } = require('./services/patternService');
 const { db } = require('./firebase');
 
 // --- Auth Routes ---
@@ -406,6 +409,18 @@ router.get('/weekly-info/:week', (req, res) => {
 router.post('/risk-assessment', auth, async (req, res) => {
     try {
         const riskResult = calculateRisk(req.body);
+        const today = new Date().toISOString().split('T')[0];
+
+        // Log individual symptoms for pattern detection
+        if (req.body.symptoms && req.body.symptoms.length > 0) {
+            const sympLogs = req.body.symptoms.map(s => ({
+                userId: req.user.id,
+                date: today,
+                symptom: s,
+                severity: 'Moderate' // Default for risk assessment form submissions
+            }));
+            await SymptomLog.insertMany(sympLogs);
+        }
 
         const assessment = new RiskAssessment({
             userId: req.user.id,
@@ -426,6 +441,81 @@ router.get('/risk-assessment/latest', auth, async (req, res) => {
         const latest = await RiskAssessment.findOne({ userId: req.user.id }).sort({ timestamp: -1 });
         res.json(latest);
     } catch (err) {
+        res.status(500).send('Server Error');
+    }
+});
+
+// --- Baby Kick Routes ---
+
+router.post('/kicks/record', auth, async (req, res) => {
+    try {
+        const today = new Date().toISOString().split('T')[0];
+        let entry = await BabyKick.findOne({ userId: req.user.id, date: today });
+
+        if (entry) {
+            entry.kickCount += 1;
+            entry.lastUpdated = new Date();
+        } else {
+            entry = new BabyKick({
+                userId: req.user.id,
+                date: today,
+                kickCount: 1
+            });
+        }
+
+        await entry.save();
+        res.json(entry);
+    } catch (err) {
+        res.status(500).send('Server Error');
+    }
+});
+
+router.get('/kicks/today', auth, async (req, res) => {
+    try {
+        const today = new Date().toISOString().split('T')[0];
+        const entry = await BabyKick.findOne({ userId: req.user.id, date: today });
+        res.json(entry || { kickCount: 0 });
+    } catch (err) {
+        res.status(500).send('Server Error');
+    }
+});
+
+router.get('/kicks/history', auth, async (req, res) => {
+    try {
+        const history = await BabyKick.find({ userId: req.user.id })
+            .sort({ date: -1 })
+            .limit(7);
+        res.json(history.reverse());
+    } catch (err) {
+        res.status(500).send('Server Error');
+    }
+});
+
+// --- Symptom & Insight Routes ---
+
+router.post('/symptoms/log', auth, async (req, res) => {
+    const { symptom, severity } = req.body;
+    try {
+        const today = new Date().toISOString().split('T')[0];
+        const log = new SymptomLog({
+            userId: req.user.id,
+            date: today,
+            symptom,
+            severity
+        });
+        await log.save();
+        res.status(201).json(log);
+    } catch (err) {
+        res.status(500).send('Server Error');
+    }
+});
+
+router.get('/health-insights', auth, async (req, res) => {
+    try {
+        const insights = await detectPatterns(req.user.id);
+        res.json(insights);
+    } catch (err) {
+        console.error("Insight Error:", err.message);
         res.status(500).send('Server Error');
     }
 });

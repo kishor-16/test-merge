@@ -35,7 +35,7 @@ async function apiFetch(url, options = {}) {
 
 // Navigation Logic
 function showSection(sectionId) {
-    const sections = ['dashboard', 'hydration', 'medicine', 'mood', 'diet', 'community', 'alerts', 'risk'];
+    const sections = ['dashboard', 'hydration', 'medicine', 'mood', 'diet', 'community', 'alerts', 'risk', 'kicks', 'insights', 'fetus'];
     sections.forEach(s => {
         const div = document.getElementById(`${s}Section`);
         if (div) div.style.display = s === sectionId ? 'block' : 'none';
@@ -88,6 +88,10 @@ async function initDashboard() {
     loadWeeklyInfo(currentWeek);
     loadMedicalReminders();
     checkAppointment();
+    
+    // Initialize Fetus Development features
+    if (typeof initFetusDashboard === 'function') initFetusDashboard(currentWeek);
+    if (typeof initFetusTimeline === 'function') initFetusTimeline(currentWeek);
 }
 
 // 1.2 Appointment check
@@ -471,6 +475,17 @@ window.showSection = function (id) {
     if (id === 'medicine') loadMedicineSummary();
     if (id === 'mood') { loadLatestMood(); loadMoodHistory(); }
     if (id === 'community') loadPosts();
+    if (id === 'kicks') loadKickStats();
+    if (id === 'insights') loadHealthInsights();
+    if (id === 'fetus') {
+        const user = JSON.parse(localStorage.getItem('user'));
+        if (user && user.profile.lmp) {
+            const lmpDate = new Date(user.profile.lmp);
+            const today = new Date();
+            const currentWeek = Math.floor(Math.abs(today - lmpDate) / (7 * 24 * 60 * 60 * 1000));
+            if (typeof initFetusTimeline === 'function') initFetusTimeline(currentWeek);
+        }
+    }
 };
 // 8. AI Chatbot Logic
 function toggleChat() {
@@ -607,4 +622,130 @@ function displayRiskResult(result) {
 
 function findNearestHospital() {
     window.open(`https://www.google.com/maps/search/hospitals+near+me`, '_blank');
+}
+
+// --- Baby Kick Logic ---
+
+async function recordKick() {
+    try {
+        const res = await apiFetch('/api/kicks/record', { method: 'POST' });
+        if (res.ok) {
+            loadKickStats();
+        }
+    } catch (err) {
+        console.error("Kick Error:", err);
+    }
+}
+
+async function loadKickStats() {
+    try {
+        const [todayRes, historyRes] = await Promise.all([
+            apiFetch('/api/kicks/today'),
+            apiFetch('/api/kicks/history')
+        ]);
+
+        const todayData = await todayRes.json();
+        const historyData = await historyRes.json();
+
+        displayKickStatus(todayData.kickCount);
+        renderKickChart(historyData);
+    } catch (err) {
+        console.error("Load Kick Stats Error:", err);
+    }
+}
+
+function displayKickStatus(count) {
+    const countEl = document.getElementById('todayKickCount');
+    const indicator = document.getElementById('kickStatusIndicator');
+    const text = document.getElementById('kickStatusText');
+    const subtext = document.getElementById('kickStatusSubtext');
+
+    countEl.innerText = count;
+
+    if (count >= 10) {
+        indicator.style.borderColor = '#66bb6a'; // Green
+        text.innerText = "Baby movement appears normal";
+        subtext.innerText = "You're doing great, Mama! ✨";
+    } else if (count >= 5) {
+        indicator.style.borderColor = '#ffca28'; // Yellow
+        text.innerText = "Movement slightly low";
+        subtext.innerText = "Continue monitoring throughout the day.";
+    } else {
+        indicator.style.borderColor = '#ef5350'; // Red
+        text.innerText = "Low baby movement detected";
+        subtext.innerText = "If kicks are less than 5 by evening, please consult a doctor.";
+    }
+}
+
+function renderKickChart(history) {
+    const chart = document.getElementById('kickHistoryChart');
+    const labels = document.getElementById('kickHistoryLabels');
+
+    if (!chart || !labels) return;
+
+    chart.innerHTML = '';
+    labels.innerHTML = '';
+
+    const maxKicks = Math.max(...history.map(h => h.kickCount), 10);
+
+    history.forEach(day => {
+        const height = (day.kickCount / maxKicks) * 100;
+        const bar = document.createElement('div');
+        bar.style.width = '30px';
+        bar.style.height = `${height}%`;
+        bar.style.background = day.kickCount >= 10 ? '#66bb6a' : (day.kickCount >= 5 ? '#ffca28' : '#ef5350');
+        bar.style.borderRadius = '5px 5px 0 0';
+        bar.title = `${day.date}: ${day.kickCount} kicks`;
+        chart.appendChild(bar);
+
+        const dateObj = new Date(day.date);
+        const label = document.createElement('span');
+        label.innerText = dateObj.toLocaleDateString('en-US', { weekday: 'short' });
+        labels.appendChild(label);
+    });
+}
+
+// --- Health Insights Logic ---
+
+async function loadHealthInsights() {
+    try {
+        const res = await apiFetch('/api/health-insights');
+        const insights = await res.json();
+        const container = document.getElementById('insightsContainer');
+
+        if (insights.length === 0) {
+            container.innerHTML = `
+                <div class="card" style="text-align: center; padding: 3rem;">
+                    <i class="fas fa-check-circle" style="font-size: 3rem; color: #66bb6a; margin-bottom: 1rem;"></i>
+                    <p style="color: #333;">No concerning patterns detected. You're doing great! ✨</p>
+                </div>
+            `;
+            return;
+        }
+
+        container.innerHTML = insights.map(i => `
+            <div class="card" style="border-left: 5px solid ${i.type === 'EMERGENCY_ESCALATION' ? '#d32f2f' : (i.type === 'CLUSTER' ? '#ef5350' : '#ffa000')}; margin-bottom: 1rem;">
+                <div style="display: flex; gap: 15px;">
+                    <i class="fas ${i.type === 'PATTERN' ? 'fa-chart-line' : 'fa-exclamation-triangle'}" style="font-size: 1.5rem; color: ${i.type === 'EMERGENCY_ESCALATION' ? '#d32f2f' : '#ef5350'}"></i>
+                    <div>
+                        <h4 style="margin: 0; color: #333;">${i.type.replace('_', ' ')}</h4>
+                        <p style="margin-top: 5px;">${i.message}</p>
+                        <div style="margin-top: 10px; padding: 10px; background: #fff8e1; border-radius: 5px; font-size: 0.9rem;">
+                            <strong>Recommendation:</strong> ${i.recommendation}
+                        </div>
+                        ${i.type === 'EMERGENCY_ESCALATION' ? `
+                            <button onclick="showSection('risk')" class="btn" style="margin-top: 10px; background: #ef5350; color: white;">Check Symptoms & Find Hospital</button>
+                        ` : ''}
+                    </div>
+                </div>
+            </div>
+        `).join('');
+
+        // If emergency escalation, trigger celebration as alert
+        if (insights.some(i => i.type === 'EMERGENCY_ESCALATION')) {
+            triggerCelebration("Urgent Health Alert! 🚨", "A combination of low kicks and persistent symptoms has been detected. Please prioritize your safety and consult a doctor.");
+        }
+    } catch (err) {
+        console.error("Load Insights Error:", err);
+    }
 }
