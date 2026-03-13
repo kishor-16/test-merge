@@ -464,9 +464,12 @@ input:focus {
     background: white;
     box-shadow: 0 -5px 20px rgba(0, 0, 0, 0.05);
     z-index: 1000;
-    justify-content: space-around;
-    padding: 0.8rem 0;
+    justify-content: flex-start;
+    padding: 0.8rem 1rem;
     border-top: 1px solid #eee;
+    overflow-x: auto;
+    white-space: nowrap;
+    gap: 1.5rem;
 }
 
 .mobile-nav a {
