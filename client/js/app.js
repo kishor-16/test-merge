@@ -426,6 +426,23 @@ async function fetchDietPlans() {
     try {
         const res = await apiFetch('/api/diet/plans');
         dietPlansData = await res.json();
+        
+        // Populate dropdown with any custom plans that exist in DB
+        const selector = document.getElementById('dietPlanSelector');
+        dietPlansData.forEach(plan => {
+            if (!Array.from(selector.options).some(o => o.value === plan.name)) {
+                const opt = document.createElement('option');
+                opt.value = plan.name;
+                opt.innerText = plan.name;
+                selector.appendChild(opt);
+            }
+        });
+        
+        // Ensure selector shows current plan
+        if(Array.from(selector.options).some(o => o.value === currentDietPlan)) {
+             selector.value = currentDietPlan;
+        }
+
         renderCurrentDietPlan();
     } catch (e) {
         console.error("Failed to fetch diet plans", e);
@@ -434,27 +451,79 @@ async function fetchDietPlans() {
 
 function switchDietPlan() {
     currentDietPlan = document.getElementById('dietPlanSelector').value;
-    document.getElementById('currentPlanLabel').innerText = currentDietPlan;
+    document.getElementById('viewPlanTitle').innerText = currentDietPlan;
+    document.getElementById('editPlanLabel').innerText = currentDietPlan;
+    
+    // Always enter view mode when switching plans
+    document.getElementById('dietViewMode').style.display = 'block';
+    document.getElementById('dietEditMode').style.display = 'none';
+    
     renderCurrentDietPlan();
 }
 
+function enterEditMode() {
+    document.getElementById('dietViewMode').style.display = 'none';
+    document.getElementById('dietEditMode').style.display = 'grid'; // .dashboard-grid utilizes flex/grid
+}
+
+function cancelEditMode() {
+    document.getElementById('dietViewMode').style.display = 'block';
+    document.getElementById('dietEditMode').style.display = 'none';
+    
+    // reset edits that were cancelled without saving
+    renderCurrentDietPlan(); 
+}
+
+function createNewPlan() {
+    const planName = prompt("Enter a name for your new Diet Plan:");
+    if (!planName) return;
+    
+    // Add to dropdown if not exists
+    const selector = document.getElementById('dietPlanSelector');
+    if (!Array.from(selector.options).some(o => o.value === planName)) {
+        const opt = document.createElement('option');
+        opt.value = planName;
+        opt.innerText = planName;
+        selector.appendChild(opt);
+    }
+    
+    selector.value = planName;
+    switchDietPlan();
+    enterEditMode();
+}
+
 function renderCurrentDietPlan() {
-    const list = document.getElementById('dietPlanList');
+    const list = document.getElementById('dietPlanList'); // Edit List
+    const viewList = document.getElementById('viewPlanList'); // View List
     
     // Find if the plan exists in DB data
     const existingPlan = dietPlansData.find(p => p.name === currentDietPlan);
+
     
     if (existingPlan && existingPlan.foods.length > 0) {
         currentPlanFoods = [...existingPlan.foods]; // Sync working array
-        list.innerHTML = existingPlan.foods.map((food, index) => `
+        
+        const htmlContentEdit = existingPlan.foods.map((food, index) => `
             <li style="display: flex; justify-content: space-between; padding: 8px; border-bottom: 1px solid #eee;">
                 <span><strong>${food.name}</strong> - ${food.count}</span>
                 <button onclick="removeFoodFromPlan(${index})" style="background: none; border: none; color: #f44336; cursor: pointer;"><i class="fas fa-times"></i></button>
             </li>
         `).join('');
+        
+        const htmlContentView = existingPlan.foods.map((food, index) => `
+            <li style="display: flex; justify-content: space-between; padding: 12px; border-bottom: 1px solid #eee; background: white; margin-bottom: 5px; border-radius: 8px;">
+                <span style="font-size: 1.1rem; color: var(--primary-dark); font-weight: 500;">🍽️ ${food.name}</span>
+                <span style="color: #666; font-weight: bold; background: #e1f5fe; padding: 2px 10px; border-radius: 10px;">${food.count}</span>
+            </li>
+        `).join('');
+
+        list.innerHTML = htmlContentEdit;
+        viewList.innerHTML = htmlContentView;
     } else {
         currentPlanFoods = [];
-        list.innerHTML = '<li style="color: #888; text-align: center; margin-top: 2rem;">No foods added yet</li>';
+        const emptyMsg = '<li style="color: #888; text-align: center; margin-top: 2rem;">No foods added yet</li>';
+        list.innerHTML = emptyMsg;
+        viewList.innerHTML = emptyMsg;
     }
 }
 
@@ -504,6 +573,9 @@ async function saveDietPlan() {
     // Alert the user visually! 
     triggerCelebration("Plan Saved! 🥗", `${currentDietPlan} has been updated successfully.`);
     await fetchDietPlans(); // Sync with actual DB
+    
+    // Return to view mode after saving
+    cancelEditMode();
 }
 
 // 7. Achievement & Alert System

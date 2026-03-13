@@ -150,34 +150,64 @@
         <section id="dietSection" style="display: none;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
                 <h1 class="card-title" style="margin-bottom: 0;">🥗 Diet Planner</h1>
-                <select id="dietPlanSelector" onchange="switchDietPlan()" style="padding: 8px; border-radius: 10px; border: 1px solid #ddd; max-width: 150px;">
-                    <option value="Plan 1">Plan 1</option>
-                    <option value="Plan 2">Plan 2</option>
-                </select>
+                <div style="display: flex; gap: 10px;">
+                    <select id="dietPlanSelector" onchange="switchDietPlan()" style="padding: 8px; border-radius: 10px; border: 1px solid #ddd; max-width: 150px;">
+                        <option value="Plan 1">Plan 1</option>
+                        <option value="Plan 2">Plan 2</option>
+                    </select>
+                    <button onclick="createNewPlan()" class="btn" style="background: #e1f5fe; color: #0288d1; padding: 8px 12px; border-radius: 10px;"><i class="fas fa-plus"></i> New Plan</button>
+                </div>
             </div>
             
-            <div class="dashboard-grid">
+            <!-- VIEW MODE (Default) -->
+            <div id="dietViewMode" class="card" style="margin-bottom: 2rem;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <h3 id="viewPlanTitle">Plan 1</h3>
+                    <button onclick="enterEditMode()" class="btn" style="background: #fff3e0; color: #ef6c00; padding: 5px 15px;"><i class="fas fa-edit"></i> Edit</button>
+                </div>
+                <ul id="viewPlanList" style="list-style: none; margin-top: 1.5rem; padding: 0;">
+                    <!-- Populated dynamically -->
+                </ul>
+            </div>
+
+            <!-- EDIT MODE (Hidden by default) -->
+            <div id="dietEditMode" class="dashboard-grid" style="display: none;">
                 <!-- Add Food Component -->
                 <div class="card">
                     <h3>Add Healthy Food</h3>
                     <div class="form-group">
                         <label>Food Item 🥦</label>
-                        <input type="text" id="dietFoodName" placeholder="e.g. Spinach, Salmon, Almonds">
+                        <input type="text" id="dietFoodName" list="commonFoods" placeholder="Type or select a food">
+                        <datalist id="commonFoods">
+                            <option value="Spinach">
+                            <option value="Salmon">
+                            <option value="Almonds">
+                            <option value="Greek Yogurt">
+                            <option value="Berries">
+                            <option value="Sweet Potato">
+                            <option value="Lentils">
+                            <option value="Eggs">
+                            <option value="Avocado">
+                            <option value="Oatmeal">
+                        </datalist>
                     </div>
                     <div class="form-group">
                         <label>Amount / Serving ⚖️</label>
                         <input type="text" id="dietFoodCount" placeholder="e.g. 1 bowl, 2 pieces">
                     </div>
-                    <button onclick="addFoodToPlan()" class="btn btn-primary" style="width: 100%;"><i class="fas fa-plus"></i> Add to Plan</button>
+                    <button onclick="addFoodToPlan()" class="btn btn-primary" style="width: 100%;"><i class="fas fa-plus"></i> Add to List</button>
                 </div>
                 
-                <!-- Current Plan Items Component -->
-                <div class="card">
-                    <h3>Current List - <span id="currentPlanLabel">Plan 1</span></h3>
-                    <ul id="dietPlanList" style="list-style: none; margin-top: 1rem; min-height: 150px; border: 1px dashed #ddd; padding: 10px; border-radius: 10px;">
+                <!-- Current Editing Items Component -->
+                <div class="card" style="border: 2px solid var(--secondary);">
+                    <h3>Editing: <span id="editPlanLabel">Plan 1</span></h3>
+                    <ul id="dietPlanList" style="list-style: none; margin-top: 1rem; min-height: 150px; background: #fafafa; padding: 10px; border-radius: 10px;">
                         <li style="color: #888; text-align: center; margin-top: 2rem;">No foods added yet</li>
                     </ul>
-                    <button onclick="saveDietPlan()" class="btn" style="width: 100%; margin-top: 1rem; background: var(--secondary); color: #2e7d32;"><i class="fas fa-save"></i> Save Plan</button>
+                    <div style="display: flex; gap: 10px; margin-top: 1rem;">
+                        <button onclick="cancelEditMode()" class="btn" style="flex: 1; background: #eee; color: #666;"><i class="fas fa-times"></i> Cancel</button>
+                        <button onclick="saveDietPlan()" class="btn" style="flex: 2; background: var(--secondary); color: #2e7d32;"><i class="fas fa-save"></i> Save Plan</button>
+                    </div>
                 </div>
             </div>
 
