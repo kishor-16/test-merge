@@ -5,6 +5,7 @@ const jwt = require('jsonwebtoken');
 const auth = require('./middleware/auth');
 const User = require('./models/User');
 const Post = require('./models/Post');
+const { generateMoodAnalytics } = require('./utils/moodAnalytics');
 
 // --- Auth Routes ---
 
@@ -178,6 +179,16 @@ router.get('/mood', auth, async (req, res) => {
         const user = await User.findById(req.user.id);
         res.json(user.moods);
     } catch (err) {
+        res.status(500).send('Server Error');
+    }
+});
+
+router.get('/mood/analytics', auth, async (req, res) => {
+    try {
+        const analytics = await generateMoodAnalytics(req.user.id);
+        res.json(analytics);
+    } catch (err) {
+        console.error(err.message);
         res.status(500).send('Server Error');
     }
 });
