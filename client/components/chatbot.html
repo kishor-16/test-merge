@@ -1,0 +1,45 @@
+<div id="ai-chatbot-container">
+    <!-- Floating Trigger Icon -->
+    <div id="chatbot-trigger" onclick="toggleChatbot()">
+        <img src="https://cdn-icons-png.flaticon.com/512/8132/8132715.png" alt="AI" id="chatbot-icon">
+        <div class="pulse"></div>
+    </div>
+
+    <!-- Chat Window -->
+    <div id="chatbot-window" class="hidden">
+        <div class="chatbot-header">
+            <div class="bot-info">
+                <div class="bot-avatar">✨</div>
+                <div>
+                    <h4>Mama's AI Assistant</h4>
+                    <span class="status">Online & Ready to Help 🌸</span>
+                </div>
+            </div>
+            <div class="header-actions">
+                <button onclick="clearChat()" title="Clear Chat"><i class="fas fa-trash-alt"></i></button>
+                <button onclick="toggleChatbot()" title="Close"><i class="fas fa-times"></i></button>
+            </div>
+        </div>
+
+        <div id="chatbot-messages" class="chat-body">
+            <!-- Messages will appear here -->
+            <div class="message bot">
+                Hello Mama! ✨ I'm your AI assistant. How can I help you and your baby today? 🌸
+            </div>
+        </div>
+
+        <div id="typing-indicator" class="hidden">
+            <span></span><span></span><span></span>
+        </div>
+
+        <div class="chatbot-footer">
+            <button id="voice-btn" class="voice-btn" onclick="startVoiceRecognition()" title="Voice Typing">
+                <i class="fas fa-microphone"></i>
+            </button>
+            <input type="text" id="chat-input" placeholder="Type your message..." onkeypress="handleKeyPress(event)">
+            <button id="send-btn" onclick="sendChatMessage()">
+                <i class="fas fa-paper-plane"></i>
+            </button>
+        </div>
+    </div>
+</div>

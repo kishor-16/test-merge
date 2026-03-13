@@ -5,6 +5,11 @@ const jwt = require('jsonwebtoken');
 const auth = require('./middleware/auth');
 const User = require('./models/User');
 const Post = require('./models/Post');
+const MedicalProfile = require('./models/MedicalProfile');
+const RiskAssessment = require('./models/RiskAssessment');
+const { getChatResponse } = require('./services/aiService');
+const { calculateRisk } = require('./services/riskService');
+const { db } = require('./firebase');
 
 // --- Auth Routes ---
 
@@ -25,7 +30,15 @@ router.post('/auth/register', async (req, res) => {
         const payload = { user: { id: user.id } };
         jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: '7d' }, (err, token) => {
             if (err) throw err;
-            res.json({ token, user: { id: user.id, email: user.email, name: user.profile.name } });
+            res.json({
+                token,
+                user: {
+                    id: user.id,
+                    email: user.email,
+                    name: user.profile.name,
+                    hasMedicalProfile: false
+                }
+            });
         });
     } catch (err) {
         console.error(err.message);
@@ -44,9 +57,20 @@ router.post('/auth/login', async (req, res) => {
         if (!isMatch) return res.status(400).json({ error: 'Invalid Credentials' });
 
         const payload = { user: { id: user.id } };
+        const medicalProfile = await MedicalProfile.findOne({ userId: user.id });
+
         jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: '7d' }, (err, token) => {
             if (err) throw err;
-            res.json({ token, user: { id: user.id, email: user.email, name: user.profile.name, lmp: user.profile.lmp } });
+            res.json({
+                token,
+                user: {
+                    id: user.id,
+                    email: user.email,
+                    name: user.profile.name,
+                    lmp: user.profile.lmp,
+                    hasMedicalProfile: !!medicalProfile
+                }
+            });
         });
     } catch (err) {
         console.error(err.message);
@@ -74,7 +98,9 @@ router.post('/lmp', auth, async (req, res) => {
         const user = await User.findById(req.user.id);
         user.profile.lmp = lmp;
         await user.save();
-        res.json({ lmp });
+
+        const medicalProfile = await MedicalProfile.findOne({ userId: req.user.id });
+        res.json({ lmp, hasMedicalProfile: !!medicalProfile });
     } catch (err) {
         res.status(500).send('Server Error');
     }
@@ -182,6 +208,75 @@ router.get('/mood', auth, async (req, res) => {
     }
 });
 
+// --- Medical Data Routes ---
+
+router.get('/medical', auth, async (req, res) => {
+    try {
+        const profile = await MedicalProfile.findOne({ userId: req.user.id });
+        if (!profile) return res.status(404).json({ error: 'Medical profile not found' });
+        res.json(profile);
+    } catch (err) {
+        res.status(500).send('Server Error');
+    }
+});
+
+router.post('/medical', auth, async (req, res) => {
+    const { bp, sugarLevel, medicines, exercises, nextAppointmentDate } = req.body;
+    try {
+        let profile = await MedicalProfile.findOne({ userId: req.user.id });
+        if (profile) return res.status(400).json({ error: 'Profile already exists' });
+
+        profile = new MedicalProfile({
+            userId: req.user.id,
+            bp,
+            sugarLevel,
+            medicines,
+            exercises,
+            nextAppointmentDate,
+            lastUpdated: new Date()
+        });
+
+        await profile.save();
+        res.status(201).json(profile);
+    } catch (err) {
+        res.status(500).send('Server Error');
+    }
+});
+
+router.put('/medical/update', auth, async (req, res) => {
+    const { bp, sugarLevel, medicines, doctorNotes, nextAppointmentDate } = req.body;
+    try {
+        let profile = await MedicalProfile.findOne({ userId: req.user.id });
+        if (!profile) return res.status(404).json({ error: 'Medical profile not found' });
+
+        profile.bp = bp || profile.bp;
+        profile.sugarLevel = sugarLevel || profile.sugarLevel;
+        profile.medicines = medicines || profile.medicines;
+        profile.doctorNotes = doctorNotes || profile.doctorNotes;
+        profile.nextAppointmentDate = nextAppointmentDate || profile.nextAppointmentDate;
+        profile.lastUpdated = new Date();
+
+        await profile.save();
+        res.json(profile);
+    } catch (err) {
+        res.status(500).send('Server Error');
+    }
+});
+
+router.get('/medical/check-appointment', auth, async (req, res) => {
+    try {
+        const profile = await MedicalProfile.findOne({ userId: req.user.id });
+        if (!profile) return res.status(404).json({ error: 'Medical profile not found' });
+
+        const today = new Date().toISOString().split('T')[0];
+        const isAppointmentToday = profile.nextAppointmentDate === today;
+
+        res.json({ isAppointmentToday, nextAppointmentDate: profile.nextAppointmentDate });
+    } catch (err) {
+        res.status(500).send('Server Error');
+    }
+});
+
 // --- Community Routes ---
 
 router.post('/posts', auth, async (req, res) => {
@@ -209,6 +304,80 @@ router.get('/posts', auth, async (req, res) => {
     }
 });
 
+// --- AI Chat Route ---
+
+router.post('/chat', auth, async (req, res) => {
+    const { message, week } = req.body;
+    try {
+        // Fetch recent history from Firestore for context
+        let history = [];
+        if (db) {
+            const snapshot = await db.collection('chats')
+                .where('userId', '==', req.user.id)
+                .orderBy('timestamp', 'desc')
+                .limit(5)
+                .get();
+
+            history = snapshot.docs.map(doc => doc.data()).reverse();
+        }
+
+        const response = await getChatResponse(message, week, history);
+
+        // Save to Firestore
+        if (db) {
+            await db.collection('chats').add({
+                userId: req.user.id,
+                message,
+                response,
+                timestamp: new Date()
+            });
+        }
+
+        res.json({ response });
+    } catch (err) {
+        console.error("Chat Error:", err.message);
+        res.status(500).send('Server Error');
+    }
+});
+
+router.get('/chat/history', auth, async (req, res) => {
+    try {
+        if (!db) return res.json([]);
+
+        const snapshot = await db.collection('chats')
+            .where('userId', '==', req.user.id)
+            .orderBy('timestamp', 'asc')
+            .get();
+
+        const history = snapshot.docs.map(doc => doc.data());
+        res.json(history);
+    } catch (err) {
+        console.error("History Error:", err.message);
+        res.status(500).send('Server Error');
+    }
+});
+
+router.delete('/chat/clear', auth, async (req, res) => {
+    try {
+        if (!db) return res.send('OK');
+
+        const snapshot = await db.collection('chats')
+            .where('userId', '==', req.user.id)
+            .get();
+
+        const batch = db.batch();
+        snapshot.docs.forEach((doc) => {
+            batch.delete(doc.ref);
+        });
+        await batch.commit();
+
+        res.send('OK');
+    } catch (err) {
+        console.error("Clear Error:", err.message);
+        res.status(500).send('Server Error');
+    }
+});
+
 // --- Static/Helper Info ---
 
 const weeklyInfoData = {
@@ -230,6 +399,35 @@ router.get('/weekly-info/:week', (req, res) => {
     const milestones = Object.keys(weeklyInfoData).map(Number).sort((a, b) => b - a);
     const closest = milestones.find(m => m <= week) || 1;
     res.json(weeklyInfoData[closest]);
+});
+
+// --- Risk Assessment Routes ---
+
+router.post('/risk-assessment', auth, async (req, res) => {
+    try {
+        const riskResult = calculateRisk(req.body);
+
+        const assessment = new RiskAssessment({
+            userId: req.user.id,
+            ...req.body,
+            ...riskResult
+        });
+
+        await assessment.save();
+        res.status(201).json(assessment);
+    } catch (err) {
+        console.error("Risk Assessment Error:", err.message);
+        res.status(500).send('Server Error');
+    }
+});
+
+router.get('/risk-assessment/latest', auth, async (req, res) => {
+    try {
+        const latest = await RiskAssessment.findOne({ userId: req.user.id }).sort({ timestamp: -1 });
+        res.json(latest);
+    } catch (err) {
+        res.status(500).send('Server Error');
+    }
 });
 
 module.exports = router;

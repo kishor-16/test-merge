@@ -35,7 +35,7 @@ async function apiFetch(url, options = {}) {
 
 // Navigation Logic
 function showSection(sectionId) {
-    const sections = ['dashboard', 'hydration', 'medicine', 'mood', 'diet', 'community', 'alerts'];
+    const sections = ['dashboard', 'hydration', 'medicine', 'mood', 'diet', 'community', 'alerts', 'risk'];
     sections.forEach(s => {
         const div = document.getElementById(`${s}Section`);
         if (div) div.style.display = s === sectionId ? 'block' : 'none';
@@ -86,7 +86,141 @@ async function initDashboard() {
     loadLatestMood();
     loadDiet(currentWeek);
     loadWeeklyInfo(currentWeek);
+    loadMedicalReminders();
+    checkAppointment();
 }
+
+// 1.2 Appointment check
+async function checkAppointment() {
+    const res = await apiFetch('/api/medical/check-appointment');
+    if (res.ok) {
+        const data = await res.json();
+        if (data.isAppointmentToday) {
+            triggerCelebration("Appointment Today! 🏥", "Today is your doctor's appointment. Keep your medical details updated!");
+            // Redirect to medical update after a delay or show a specific button
+            setTimeout(() => {
+                if (confirm("Would you like to update your medical details now?")) {
+                    window.location.href = 'medical.html';
+                }
+            }, 3000);
+        }
+    }
+}
+
+// 1.3 Medical Reminders (Daily meds & exercises)
+async function loadMedicalReminders() {
+    const res = await apiFetch('/api/medical');
+    if (res.ok) {
+        const profile = await res.json();
+        const alertContainer = document.getElementById('alertsContainer');
+        const todayStr = new Date().toDateString();
+        const currentHour = new Date().getHours();
+
+        // Helper to check if reminder is dismissed for this hour or day
+        const isDismissed = (id) => {
+            const dismissedAt = localStorage.getItem(`dismissed_${id}`);
+            if (!dismissedAt) return false;
+            const lastDismissedDate = new Date(parseInt(dismissedAt));
+            // User requirement: "reminder once for 1 hour"
+            // If it was dismissed less than an hour ago, don't show it
+            return (Date.now() - parseInt(dismissedAt)) < (60 * 60 * 1000);
+        };
+
+        // Clear only the medical-related alerts before repopulating
+        const existingMedicalAlerts = alertContainer.querySelectorAll('.medical-alert');
+        existingMedicalAlerts.forEach(a => a.remove());
+
+        // Add medicines reminder
+        if (profile.medicines && profile.medicines.length > 0) {
+            profile.medicines.forEach(med => {
+                const medId = `med_${med.replace(/\s+/g, '_')}`;
+                if (!isDismissed(medId)) {
+                    const medAlert = document.createElement('div');
+                    medAlert.className = 'alert-item alert-info medical-alert';
+                    medAlert.innerHTML = `
+                        <i class="fas fa-pills alert-icon"></i>
+                        <div class="alert-content" style="flex: 1;">
+                            <strong>Medicine:</strong> Don't forget to take: ${med}
+                        </div>
+                        <button onclick="markReminderDone('${medId}')" class="btn btn-primary" style="padding: 5px 10px; font-size: 0.8rem;">Done</button>
+                    `;
+                    alertContainer.prepend(medAlert);
+                }
+            });
+        }
+
+        // Add exercise reminder
+        if (profile.exercises) {
+            const exeId = 'exercise_rem';
+            if (!isDismissed(exeId)) {
+                const exeAlert = document.createElement('div');
+                exeAlert.className = 'alert-item alert-success medical-alert';
+                exeAlert.innerHTML = `
+                    <i class="fas fa-running alert-icon"></i>
+                    <div class="alert-content" style="flex: 1;">
+                        <strong>Exercise:</strong> ${profile.exercises}
+                    </div>
+                    <button onclick="markReminderDone('${exeId}')" class="btn btn-primary" style="padding: 5px 10px; font-size: 0.8rem;">Done</button>
+                `;
+                alertContainer.prepend(exeAlert);
+            }
+        }
+
+        // Appointment reminder in Alerts tab too
+        const apptRes = await apiFetch('/api/medical/check-appointment');
+        if (apptRes.ok) {
+            const apptData = await apptRes.json();
+            if (apptData.isAppointmentToday) {
+                const apptId = 'appointment_today';
+                if (!isDismissed(apptId)) {
+                    const apptAlert = document.createElement('div');
+                    apptAlert.className = 'alert-item alert-danger medical-alert';
+                    apptAlert.innerHTML = `
+                        <i class="fas fa-calendar-check alert-icon"></i>
+                        <div class="alert-content" style="flex: 1;">
+                            <strong>Appointment Today!</strong> Head over to your clinic.
+                        </div>
+                        <button onclick="markReminderDone('${apptId}')" class="btn btn-primary" style="padding: 5px 10px; font-size: 0.8rem;">Done</button>
+                    `;
+                    alertContainer.prepend(apptAlert);
+                }
+            }
+        }
+
+        // Update badge
+        const badge = document.getElementById('alertBadge');
+        const count = alertContainer.querySelectorAll('.alert-item').length;
+        if (count > 0) {
+            badge.innerText = count;
+            badge.style.display = 'inline-block';
+        } else {
+            badge.style.display = 'none';
+        }
+
+        // If no alerts left, show the default message
+        if (count === 0) {
+            alertContainer.innerHTML = '<p style="color: #888;">No new alerts. You\'re doing great, Mama! ✨</p>';
+        } else {
+            // Remove the default message if it exists
+            const emptyMsg = alertContainer.querySelector('p[style*="color: #888"]');
+            if (emptyMsg) emptyMsg.remove();
+        }
+    }
+}
+
+function markReminderDone(id) {
+    localStorage.setItem(`dismissed_${id}`, Date.now().toString());
+    loadMedicalReminders();
+
+    // Optional: browser notification dismissal/re-schedule would go here
+}
+
+// Hourly re-check for reminders
+setInterval(() => {
+    if (localStorage.getItem('token')) {
+        loadMedicalReminders();
+    }
+}, 60 * 1000); // Check every minute to see if a 1-hour window has passed
 
 // 1.1 Weekly Info Logic
 async function loadWeeklyInfo(week) {
@@ -338,3 +472,139 @@ window.showSection = function (id) {
     if (id === 'mood') { loadLatestMood(); loadMoodHistory(); }
     if (id === 'community') loadPosts();
 };
+// 8. AI Chatbot Logic
+function toggleChat() {
+    const chatWindow = document.getElementById('chatWindow');
+    const isVisible = chatWindow.style.display === 'flex';
+    chatWindow.style.display = isVisible ? 'none' : 'flex';
+}
+
+function handleChatKey(e) {
+    if (e.key === 'Enter') sendMessage();
+}
+
+async function sendMessage() {
+    const input = document.getElementById('chatInput');
+    const message = input.value.trim();
+    if (!message) return;
+
+    // Add user message to UI
+    appendMessage(message, 'user');
+    input.value = '';
+
+    // Show loading
+    document.getElementById('chatLoading').style.display = 'block';
+
+    try {
+        const user = JSON.parse(localStorage.getItem('user'));
+        const lmpDate = new Date(user.profile.lmp);
+        const today = new Date();
+        const week = Math.floor(Math.abs(today - lmpDate) / (7 * 24 * 60 * 60 * 1000));
+
+        const res = await apiFetch('/api/chat', {
+            method: 'POST',
+            body: JSON.stringify({ message, week })
+        });
+        const data = await res.json();
+
+        appendMessage(data.response, 'bot');
+    } catch (err) {
+        console.error("Chat Error:", err);
+        appendMessage("I'm sorry, Mama. I'm having trouble connecting right now. 🌸", 'bot');
+    } finally {
+        document.getElementById('chatLoading').style.display = 'none';
+    }
+}
+
+function appendMessage(text, sender) {
+    const container = document.getElementById('chatMessages');
+    const msgDiv = document.createElement('div');
+    msgDiv.className = `message ${sender}`;
+    msgDiv.innerText = text;
+    container.appendChild(msgDiv);
+    container.scrollTop = container.scrollHeight;
+}
+
+// --- Risk Assessment Logic ---
+
+async function submitRiskAssessment() {
+    const data = {
+        age: parseInt(document.getElementById('riskAge').value),
+        pregnancyWeek: parseInt(document.getElementById('riskWeek').value),
+        weight: parseFloat(document.getElementById('riskWeight').value),
+        height: parseFloat(document.getElementById('riskHeight').value) || null,
+        isFirstPregnancy: document.getElementById('riskFirstPregnancy').value === 'true',
+        multiplePregnancy: document.getElementById('riskMultiplePregnancy').value === 'true',
+        systolicBP: parseInt(document.getElementById('riskSystolic').value),
+        diastolicBP: parseInt(document.getElementById('riskDiastolic').value),
+        bloodSugar: parseFloat(document.getElementById('riskSugar').value),
+        hemoglobin: parseFloat(document.getElementById('riskHemoglobin').value),
+        weightGain: parseFloat(document.getElementById('riskWeightGain').value) || null,
+        symptoms: Array.from(document.querySelectorAll('.risk-symptom:checked')).map(cb => cb.value)
+    };
+
+    // Basic validation
+    if (isNaN(data.age) || isNaN(data.pregnancyWeek) || isNaN(data.systolicBP) || isNaN(data.diastolicBP) || isNaN(data.bloodSugar) || isNaN(data.hemoglobin)) {
+        return alert('Please fill in all required health data fields.');
+    }
+
+    try {
+        const res = await apiFetch('/api/risk-assessment', {
+            method: 'POST',
+            body: JSON.stringify(data)
+        });
+
+        if (res.ok) {
+            const result = await res.json();
+            displayRiskResult(result);
+        } else {
+            alert('Error processing assessment. Please try again.');
+        }
+    } catch (err) {
+        console.error("Risk Submission Error:", err);
+        alert('Server Error. Please try again later.');
+    }
+}
+
+function displayRiskResult(result) {
+    document.getElementById('riskAssessmentForm').style.display = 'none';
+    const panel = document.getElementById('riskResultPanel');
+    panel.style.display = 'block';
+
+    const indicator = document.getElementById('riskLevelIndicator');
+    const text = document.getElementById('riskLevelText');
+    const emergencyBtns = document.getElementById('emergencyButtons');
+
+    text.innerText = `RISK LEVEL: ${result.riskLevel}`;
+
+    // UI Styling based on Risk Level
+    if (result.riskLevel === 'HIGH') {
+        indicator.style.background = '#ef5350'; // Red
+        emergencyBtns.style.display = 'flex';
+        triggerCelebration("Medical Alert! 🚨", "Your assessment shows high-risk factors. Please check the suggestions and consult a doctor immediately.");
+    } else if (result.riskLevel === 'MODERATE') {
+        indicator.style.background = '#ffca28'; // Yellow
+        text.style.color = '#333';
+        emergencyBtns.style.display = 'none';
+    } else {
+        indicator.style.background = '#66bb6a'; // Green
+        emergencyBtns.style.display = 'none';
+    }
+
+    // Populate Risks
+    const riskList = document.getElementById('detectedRisksList');
+    riskList.innerHTML = result.detectedRisks.length > 0
+        ? result.detectedRisks.map(r => `<li><i class="fas fa-exclamation-circle" style="color: ${result.riskLevel === 'HIGH' ? '#ef5350' : '#ffa000'}"></i> ${r}</li>`).join('')
+        : '<li><i class="fas fa-check-circle" style="color: #66bb6a"></i> No major risks detected.</li>';
+
+    // Populate Recommendations
+    const recList = document.getElementById('riskRecommendationsList');
+    recList.innerHTML = result.recommendations.map(r => `<li>${r}</li>`).join('');
+
+    // Scroll to top of panel
+    panel.scrollIntoView({ behavior: 'smooth' });
+}
+
+function findNearestHospital() {
+    window.open(`https://www.google.com/maps/search/hospitals+near+me`, '_blank');
+}

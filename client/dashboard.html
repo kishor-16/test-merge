@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="css/styles.css">
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;500;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="css/chatbot.css">
 </head>
 
 <body>
@@ -25,6 +26,8 @@
                         id="alertBadge"
                         style="background: #ef5350; color: white; border-radius: 50%; padding: 2px 6px; font-size: 0.7rem; display: none;">0</span></a>
             </li>
+            <li><a href="#" onclick="showSection('risk')"><i class="fas fa-exclamation-triangle"></i>&nbsp; Risk
+                    Alert</a></li>
             <li><a href="#" onclick="logout()"><i class="fas fa-sign-out-alt"></i>&nbsp; Logout</a></li>
         </ul>
     </div>
@@ -155,6 +158,119 @@
                 <p style="color: #888;">No new alerts. You're doing great, Mama! ✨</p>
             </div>
         </section>
+
+        <!-- Risk Alert Section -->
+        <section id="riskSection" style="display: none;">
+            <h1 class="card-title">🚨 AI Pregnancy Risk Alert System</h1>
+
+            <div id="riskAssessmentForm" class="card">
+                <h3>Maternal Health Assessment</h3>
+                <p style="margin-bottom: 1.5rem; color: #666; font-size: 0.9rem;">Please enter your current health data
+                    for a personalized risk analysis.</p>
+
+                <div class="dashboard-grid" style="grid-template-columns: 1fr 1fr;">
+                    <div class="form-group"><label>Age</label><input type="number" id="riskAge"></div>
+                    <div class="form-group"><label>Pregnancy Week</label><input type="number" id="riskWeek"></div>
+                    <div class="form-group"><label>Weight (kg)</label><input type="number" id="riskWeight"></div>
+                    <div class="form-group"><label>Height (cm) <small>(Optional)</small></label><input type="number"
+                            id="riskHeight"></div>
+                </div>
+
+                <div class="dashboard-grid" style="grid-template-columns: 1fr 1fr; margin-top: 1rem;">
+                    <div class="form-group">
+                        <label>Is this your first pregnancy?</label>
+                        <select id="riskFirstPregnancy">
+                            <option value="true">Yes</option>
+                            <option value="false" selected>No</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Multiple pregnancy (twins etc.)?</label>
+                        <select id="riskMultiplePregnancy">
+                            <option value="true">Yes</option>
+                            <option value="false" selected>No</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="dashboard-grid" style="grid-template-columns: 1fr 1fr; margin-top: 1rem;">
+                    <div class="form-group"><label>Systolic BP (High)</label><input type="number" id="riskSystolic">
+                    </div>
+                    <div class="form-group"><label>Diastolic BP (Low)</label><input type="number" id="riskDiastolic">
+                    </div>
+                    <div class="form-group"><label>Blood Sugar (mmol/L)</label><input type="number" step="0.1"
+                            id="riskSugar"></div>
+                    <div class="form-group"><label>Hemoglobin (g/dL)</label><input type="number" step="0.1"
+                            id="riskHemoglobin"></div>
+                    <div class="form-group"><label>Weight Gain (kg) <small>(Optional)</small></label><input
+                            type="number" id="riskWeightGain"></div>
+                </div>
+
+                <h4 style="margin-top: 2rem;">Symptoms (Check all that apply)</h4>
+                <div class="dashboard-grid" style="grid-template-columns: 1fr 1fr 1fr; margin-top: 1rem;">
+                    <label><input type="checkbox" class="risk-symptom" value="severe headache"> Severe headache</label>
+                    <label><input type="checkbox" class="risk-symptom" value="swelling"> Swelling (hands/face)</label>
+                    <label><input type="checkbox" class="risk-symptom" value="blurred vision"> Blurred vision</label>
+                    <label><input type="checkbox" class="risk-symptom" value="dizziness"> Dizziness</label>
+                    <label><input type="checkbox" class="risk-symptom" value="severe abdominal pain"> Severe abdominal
+                        pain</label>
+                    <label><input type="checkbox" class="risk-symptom" value="nausea or vomiting">
+                        Nausea/Vomiting</label>
+                    <label><input type="checkbox" class="risk-symptom" value="reduced baby movement"> Reduced baby
+                        movement</label>
+                    <label><input type="checkbox" class="risk-symptom" value="vaginal bleeding"> Vaginal
+                        bleeding</label>
+                    <label><input type="checkbox" class="risk-symptom" value="shortness of breath"> Shortness of
+                        breath</label>
+                    <label><input type="checkbox" class="risk-symptom" value="chest pain"> Chest pain</label>
+                </div>
+
+                <button onclick="submitRiskAssessment()" class="btn btn-primary"
+                    style="width: 100%; margin-top: 2rem;">Analyze My Risk</button>
+            </div>
+
+            <!-- Risk Result Display -->
+            <div id="riskResultPanel" class="card" style="display: none; margin-top: 2rem;">
+                <div id="riskLevelIndicator"
+                    style="padding: 1rem; border-radius: 8px; text-align: center; margin-bottom: 2rem;">
+                    <h2 id="riskLevelText" style="margin: 0; color: white;">RISK LEVEL: LOW</h2>
+                </div>
+
+                <div class="dashboard-grid">
+                    <div>
+                        <h4><i class="fas fa-search"></i> Possible Risks Detected:</h4>
+                        <ul id="detectedRisksList" style="list-style: none; padding-left: 0; margin-top: 10px;"></ul>
+                    </div>
+                    <div>
+                        <h4><i class="fas fa-heartbeat"></i> Health Suggestions:</h4>
+                        <ul id="riskRecommendationsList"
+                            style="list-style: disc; padding-left: 1.5rem; margin-top: 10px;"></ul>
+                    </div>
+                </div>
+
+                <!-- Emergency Buttons -->
+                <div id="emergencyButtons" style="display: none; margin-top: 2rem; gap: 10px; flex-direction: column;">
+                    <button onclick="findNearestHospital()" class="btn"
+                        style="background: #ef5350; color: white; width: 100%;">
+                        <i class="fas fa-map-marker-alt"></i> Find nearest hospital
+                    </button>
+                    <button onclick="window.location.href='tel:911'" class="btn"
+                        style="background: #d32f2f; color: white; width: 100%;">
+                        <i class="fas fa-ambulance"></i> Emergency ambulance call
+                    </button>
+                </div>
+
+                <p
+                    style="margin-top: 2rem; font-size: 0.8rem; color: #888; font-style: italic; border-top: 1px solid #eee; padding-top: 1rem;">
+                    "This tool provides informational guidance only and does not replace medical advice from a qualified
+                    healthcare professional."
+                </p>
+
+                <button
+                    onclick="document.getElementById('riskAssessmentForm').style.display='block'; document.getElementById('riskResultPanel').style.display='none';"
+                    class="btn" style="margin-top: 1rem;">New Assessment</button>
+            </div>
+        </section>
     </div>
 
     <!-- Celebration Modal -->
@@ -174,10 +290,59 @@
         <a href="#" onclick="showSection('hydration')"><i class="fas fa-tint"></i><span>Water</span></a>
         <a href="#" onclick="showSection('medicine')"><i class="fas fa-pills"></i><span>Meds</span></a>
         <a href="#" onclick="showSection('alerts')"><i class="fas fa-bell"></i><span>Alerts</span></a>
+        <a href="#" onclick="showSection('risk')"><i class="fas fa-exclamation-triangle"></i><span>Risk</span></a>
         <a href="#" onclick="showSection('community')"><i class="fas fa-users"></i><span>Social</span></a>
     </nav>
 
+    <!-- Modern AI Chatbot Component -->
+    <div id="ai-chatbot-container">
+        <!-- Floating Trigger Icon -->
+        <div id="chatbot-trigger" onclick="toggleChatbot()">
+            <img src="https://cdn-icons-png.flaticon.com/512/8132/8132715.png" alt="AI" id="chatbot-icon">
+            <div class="pulse"></div>
+        </div>
+
+        <!-- Chat Window -->
+        <div id="chatbot-window" class="hidden">
+            <div class="chatbot-header">
+                <div class="bot-info">
+                    <div class="bot-avatar">✨</div>
+                    <div>
+                        <h4>Mama's AI Assistant</h4>
+                        <span class="status">Online & Ready to Help 🌸</span>
+                    </div>
+                </div>
+                <div class="header-actions">
+                    <button onclick="clearChat()" title="Clear Chat"><i class="fas fa-trash-alt"></i></button>
+                    <button onclick="toggleChatbot()" title="Close"><i class="fas fa-times"></i></button>
+                </div>
+            </div>
+
+            <div id="chatbot-messages" class="chat-body">
+                <div class="message bot">
+                    Hello Mama! ✨ I'm your AI assistant. How can I help you and your baby today? 🌸
+                </div>
+            </div>
+
+            <div id="typing-indicator" class="hidden">
+                <span></span><span></span><span></span>
+            </div>
+
+            <div class="chatbot-footer">
+                <button id="voice-btn" class="voice-btn" onclick="startVoiceRecognition()" title="Voice Typing">
+                    <i class="fas fa-microphone"></i>
+                </button>
+                <input type="text" id="chat-input" placeholder="Type your message..."
+                    onkeypress="handleKeyPress(event)">
+                <button id="send-btn" onclick="sendChatMessage()">
+                    <i class="fas fa-paper-plane"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
     <script src="js/app.js"></script>
+    <script src="js/chatbot.js"></script>
 </body>
 
 </html>
