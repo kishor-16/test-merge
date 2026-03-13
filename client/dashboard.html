@@ -148,8 +148,41 @@
         </section>
 
         <section id="dietSection" style="display: none;">
-            <h1 class="card-title">🥗 Trimester-Based Diet Suggestions</h1>
-            <div id="dietContainer" class="card">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                <h1 class="card-title" style="margin-bottom: 0;">🥗 Diet Planner</h1>
+                <select id="dietPlanSelector" onchange="switchDietPlan()" style="padding: 8px; border-radius: 10px; border: 1px solid #ddd; max-width: 150px;">
+                    <option value="Plan 1">Plan 1</option>
+                    <option value="Plan 2">Plan 2</option>
+                </select>
+            </div>
+            
+            <div class="dashboard-grid">
+                <!-- Add Food Component -->
+                <div class="card">
+                    <h3>Add Healthy Food</h3>
+                    <div class="form-group">
+                        <label>Food Item 🥦</label>
+                        <input type="text" id="dietFoodName" placeholder="e.g. Spinach, Salmon, Almonds">
+                    </div>
+                    <div class="form-group">
+                        <label>Amount / Serving ⚖️</label>
+                        <input type="text" id="dietFoodCount" placeholder="e.g. 1 bowl, 2 pieces">
+                    </div>
+                    <button onclick="addFoodToPlan()" class="btn btn-primary" style="width: 100%;"><i class="fas fa-plus"></i> Add to Plan</button>
+                </div>
+                
+                <!-- Current Plan Items Component -->
+                <div class="card">
+                    <h3>Current List - <span id="currentPlanLabel">Plan 1</span></h3>
+                    <ul id="dietPlanList" style="list-style: none; margin-top: 1rem; min-height: 150px; border: 1px dashed #ddd; padding: 10px; border-radius: 10px;">
+                        <li style="color: #888; text-align: center; margin-top: 2rem;">No foods added yet</li>
+                    </ul>
+                    <button onclick="saveDietPlan()" class="btn" style="width: 100%; margin-top: 1rem; background: var(--secondary); color: #2e7d32;"><i class="fas fa-save"></i> Save Plan</button>
+                </div>
+            </div>
+
+            <!-- Legacy Weekly Suggestions -->
+            <div id="dietContainer" class="card" style="margin-top: 2rem; background: #f0f8ff;">
                 <p>Calculating your current week...</p>
             </div>
         </section>

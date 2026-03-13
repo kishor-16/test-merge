@@ -243,4 +243,40 @@ router.get('/weekly-info/:week', (req, res) => {
     res.json(weeklyInfoData[closest]);
 });
 
+// --- Diet Plans Routes ---
+router.post('/diet/plans', auth, async (req, res) => {
+    const { name, foods } = req.body;
+    try {
+        const user = await User.findById(req.user.id);
+        
+        // Find if plan already exists and update, or push new
+        const existingPlanIndex = user.dietPlans.findIndex(p => p.name === name);
+        if (existingPlanIndex > -1) {
+            user.dietPlans[existingPlanIndex].foods = foods;
+        } else {
+            user.dietPlans.push({ name, foods });
+        }
+        
+        await user.save();
+        res.status(201).json(user.dietPlans);
+    } catch (err) {
+        console.error(err);
+        res.status(500).send('Server Error');
+    }
+});
+
+router.get('/diet/plans', auth, async (req, res) => {
+    try {
+        const user = await User.findById(req.user.id);
+        res.json(user.dietPlans || []);
+    } catch (err) {
+        res.status(500).send('Server Error');
+    }
+});
+
+// Provide a default fallback for /api/diet/:week to prevent frontend hang if legacy code calls it
+router.get('/diet/:week', (req, res) => {
+    res.json({ trimester: "Trimester 1", suggestions: ["Spinach", "Avocado"] });
+});
+
 module.exports = router;

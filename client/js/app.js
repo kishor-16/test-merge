@@ -393,17 +393,116 @@ async function createPost() {
 }
 
 // 6. Diet Logic
+let dietPlansData = [];
+let currentDietPlan = "Plan 1";
+let currentPlanFoods = [];
+
 async function loadDiet(week) {
-    const res = await apiFetch(`/api/diet/${week}`);
-    const data = await res.json();
-    const container = document.getElementById('dietContainer');
-    container.innerHTML = `
-        <h3>Trimester ${data.trimester.slice(-1)} Recommendations</h3>
-        <p>Based on your current week (${week}), here are some foods to focus on:</p>
-        <ul style="margin-top: 1rem; list-style: inside;">
-            ${data.suggestions.map(s => `<li>${s}</li>`).join('')}
-        </ul>
-    `;
+    // Legacy weekly suggestions
+    try {
+        const res = await apiFetch(`/api/diet/${week}`);
+        if(res && res.ok) {
+            const data = await res.json();
+            const container = document.getElementById('dietContainer');
+            if (container) {
+                container.innerHTML = `
+                    <h3>Trimester ${data.trimester ? data.trimester.slice(-1) : 1} Recommendations</h3>
+                    <p>Based on your current week (${week}), here are some foods to focus on:</p>
+                    <ul style="margin-top: 1rem; list-style: inside;">
+                        ${data.suggestions ? data.suggestions.map(s => `<li>${s}</li>`).join('') : ''}
+                    </ul>
+                `;
+            }
+        }
+    } catch(e) {
+        console.log("Legacy diet loading failed");
+    }
+
+    // Load custom user diet plans
+    await fetchDietPlans();
+}
+
+async function fetchDietPlans() {
+    try {
+        const res = await apiFetch('/api/diet/plans');
+        dietPlansData = await res.json();
+        renderCurrentDietPlan();
+    } catch (e) {
+        console.error("Failed to fetch diet plans", e);
+    }
+}
+
+function switchDietPlan() {
+    currentDietPlan = document.getElementById('dietPlanSelector').value;
+    document.getElementById('currentPlanLabel').innerText = currentDietPlan;
+    renderCurrentDietPlan();
+}
+
+function renderCurrentDietPlan() {
+    const list = document.getElementById('dietPlanList');
+    
+    // Find if the plan exists in DB data
+    const existingPlan = dietPlansData.find(p => p.name === currentDietPlan);
+    
+    if (existingPlan && existingPlan.foods.length > 0) {
+        currentPlanFoods = [...existingPlan.foods]; // Sync working array
+        list.innerHTML = existingPlan.foods.map((food, index) => `
+            <li style="display: flex; justify-content: space-between; padding: 8px; border-bottom: 1px solid #eee;">
+                <span><strong>${food.name}</strong> - ${food.count}</span>
+                <button onclick="removeFoodFromPlan(${index})" style="background: none; border: none; color: #f44336; cursor: pointer;"><i class="fas fa-times"></i></button>
+            </li>
+        `).join('');
+    } else {
+        currentPlanFoods = [];
+        list.innerHTML = '<li style="color: #888; text-align: center; margin-top: 2rem;">No foods added yet</li>';
+    }
+}
+
+function addFoodToPlan() {
+    const name = document.getElementById('dietFoodName').value;
+    const count = document.getElementById('dietFoodCount').value;
+    
+    if (!name || !count) return alert("Please specify both food name and amount.");
+    
+    currentPlanFoods.push({ name, count });
+    
+    document.getElementById('dietFoodName').value = '';
+    document.getElementById('dietFoodCount').value = '';
+    
+    // Local render before saving
+    const list = document.getElementById('dietPlanList');
+    list.innerHTML = currentPlanFoods.map((food, index) => `
+        <li style="display: flex; justify-content: space-between; padding: 8px; border-bottom: 1px solid #eee;">
+            <span><strong>${food.name}</strong> - ${food.count}</span>
+            <button onclick="removeFoodFromPlan(${index})" style="background: none; border: none; color: #f44336; cursor: pointer;"><i class="fas fa-times"></i></button>
+        </li>
+    `).join('');
+}
+
+function removeFoodFromPlan(index) {
+    currentPlanFoods.splice(index, 1);
+    
+    const list = document.getElementById('dietPlanList');
+    if (currentPlanFoods.length === 0) {
+        list.innerHTML = '<li style="color: #888; text-align: center; margin-top: 2rem;">No foods added yet</li>';
+    } else {
+        list.innerHTML = currentPlanFoods.map((food, index) => `
+            <li style="display: flex; justify-content: space-between; padding: 8px; border-bottom: 1px solid #eee;">
+                <span><strong>${food.name}</strong> - ${food.count}</span>
+                <button onclick="removeFoodFromPlan(${index})" style="background: none; border: none; color: #f44336; cursor: pointer;"><i class="fas fa-times"></i></button>
+            </li>
+        `).join('');
+    }
+}
+
+async function saveDietPlan() {
+    await apiFetch('/api/diet/plans', {
+        method: 'POST',
+        body: JSON.stringify({ name: currentDietPlan, foods: currentPlanFoods })
+    });
+    
+    generateAlert("Saved!", `${currentDietPlan} has been updated.`, "success");
+    await fetchDietPlans(); // Sync with actual DB
 }
 
 // 7. Achievement & Alert System
@@ -443,4 +542,5 @@ window.showSection = function (id) {
     if (id === 'medicine') loadMedicineSummary();
     if (id === 'mood') { loadLatestMood(); loadMoodHistory(); }
     if (id === 'community') loadPosts();
+    if (id === 'diet') fetchDietPlans();
 };

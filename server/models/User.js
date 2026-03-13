@@ -21,6 +21,14 @@ const UserSchema = new mongoose.Schema({
         endDate: Date,
         takenToday: { type: Boolean, default: false }
     }],
+    dietPlans: [{
+        name: String,
+        foods: [{
+            name: String,
+            count: String
+        }],
+        createdAt: { type: Date, default: Date.now }
+    }],
     moods: [{
         mood: String,
         notes: String,
