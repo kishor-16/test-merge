@@ -501,7 +501,8 @@ async function saveDietPlan() {
         body: JSON.stringify({ name: currentDietPlan, foods: currentPlanFoods })
     });
     
-    generateAlert("Saved!", `${currentDietPlan} has been updated.`, "success");
+    // Alert the user visually! 
+    triggerCelebration("Plan Saved! 🥗", `${currentDietPlan} has been updated successfully.`);
     await fetchDietPlans(); // Sync with actual DB
 }
 

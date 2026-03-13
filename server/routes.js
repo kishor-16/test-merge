@@ -249,10 +249,15 @@ router.post('/diet/plans', auth, async (req, res) => {
     try {
         const user = await User.findById(req.user.id);
         
+        if (!user.dietPlans) {
+            user.dietPlans = [];
+        }
+
         // Find if plan already exists and update, or push new
         const existingPlanIndex = user.dietPlans.findIndex(p => p.name === name);
         if (existingPlanIndex > -1) {
             user.dietPlans[existingPlanIndex].foods = foods;
+            user.markModified('dietPlans');
         } else {
             user.dietPlans.push({ name, foods });
         }
@@ -260,7 +265,7 @@ router.post('/diet/plans', auth, async (req, res) => {
         await user.save();
         res.status(201).json(user.dietPlans);
     } catch (err) {
-        console.error(err);
+        console.error("Error saving diet plan:", err);
         res.status(500).send('Server Error');
     }
 });
